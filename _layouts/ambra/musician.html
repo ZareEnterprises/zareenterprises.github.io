@@ -33,9 +33,9 @@
 
   <div class="mv-tab-panel" data-tab="daytime">
     <div class="mv-card">
-      <div class="mv-daytime-row"><span class="mv-daytime-label">📍 Venue</span><span id="mv-venue">Henri A. Termeer Square</span></div>
-      <div class="mv-daytime-row"><span class="mv-daytime-label">🗓️ Date</span><span id="mv-date">Sept 10, 2026</span></div>
-      <div class="mv-daytime-row"><span class="mv-daytime-label">🕕 Show time</span><span id="mv-showtime">6:30pm – 10:30pm</span></div>
+      <div class="mv-daytime-row"><span class="mv-daytime-label">📍 Venue</span><span id="mv-venue">—</span></div>
+      <div class="mv-daytime-row"><span class="mv-daytime-label">🗓️ Date</span><span id="mv-date">—</span></div>
+      <div class="mv-daytime-row"><span class="mv-daytime-label">🕕 Show time</span><span id="mv-showtime">—</span></div>
     </div>
   </div>
 
@@ -349,13 +349,15 @@ async function boot(){
   pill.style.display = 'inline-block';
 
   const eventInfo = eventInfoRows[0];
-  const eventName = eventInfo?.event_name || projectRows[0]?.name || '';
+  const eventName = (eventInfo?.event_name || '').trim() || projectRows[0]?.name || '';
   document.getElementById('mv-event-name').textContent = eventName;
   if(eventName) document.title = `${eventName} — AMBRA Live Productions`;
-  if(eventInfo?.client) document.getElementById('mv-eyebrow').textContent = `AMBRA Live Productions · ${eventInfo.client}`;
-  if(eventInfo?.venue) document.getElementById('mv-venue').textContent = eventInfo.venue;
-  if(eventInfo?.event_date_iso) document.getElementById('mv-date').textContent = formatDateNice(eventInfo.event_date_iso);
-  if(eventInfo?.show_time) document.getElementById('mv-showtime').textContent = eventInfo.show_time;
+  const client = (eventInfo?.client || '').trim();
+  document.getElementById('mv-eyebrow').textContent = client ? `AMBRA Live Productions · ${client}` : 'AMBRA Live Productions';
+  // Same data as the project header: empty fields stay empty ("—"), never a leftover default.
+  document.getElementById('mv-venue').textContent = (eventInfo?.venue || '').trim() || '—';
+  document.getElementById('mv-date').textContent = eventInfo?.event_date_iso ? formatDateNice(eventInfo.event_date_iso) : '—';
+  document.getElementById('mv-showtime').textContent = (eventInfo?.show_time || '').trim() || '—';
 
   document.getElementById('mv-panel-rehearsals').innerHTML = renderRehearsals(rehearsals, rdSongs, songs);
   document.getElementById('mv-panel-setlist').innerHTML = renderSetlist(sets, songs, spotifyRows[0]?.link);

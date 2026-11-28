@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Templa — Your Event, One Live Page | AMBRA Live Productions</title>
+<meta name="description" content="Templa is the private workspace AMBRA builds for every client: your setlist, band, schedule, technical plan and invoice in one page that is always up to date.">
+<link rel="icon" type="image/png" href="/assets/img/ambraweb.png">
+<link rel="apple-touch-icon" href="/assets/img/gig-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/home.css?v={{ site.time | date: '%s' }}">
+<style>
+  /* ---- Templa page ---- */
+  .tp-hero{ padding:64px 0 36px; text-align:center; }
+  .tp-hero h1{ font-family:var(--font-display); font-weight:700; font-size:clamp(34px,5vw,60px); line-height:1.06; letter-spacing:-.02em; margin:0 auto 20px; max-width:820px; }
+  .tp-hero h1 em{ color:var(--orange); font-style:italic; }
+  .tp-hero .lede{ max-width:620px; margin:0 auto 28px; color:var(--muted); font-size:17px; line-height:1.65; }
+  .tp-hero .btn-row{ justify-content:center; }
+
+  /* Screenshot slots: drop a PNG in /assets/img/templa/ with the name shown in the slot and it appears automatically. */
+  .tp-shot{ position:relative; margin:0; border-radius:16px; overflow:hidden; border:2px dashed #D9CDBA; background:repeating-linear-gradient(135deg,rgba(242,113,28,.05) 0 14px,transparent 14px 28px); aspect-ratio:16/10; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:16px; }
+  .tp-shot.wide{ aspect-ratio:21/9; max-width:1000px; margin:40px auto 0; }
+  .tp-shot.tall{ aspect-ratio:4/5; }
+  .tp-shot b{ font-family:var(--font-display); font-weight:600; font-size:17px; }
+  .tp-shot span{ font-family:var(--font-mono); font-size:12px; color:var(--muted); margin-top:6px; }
+  .tp-shot img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#fff; }
+  .tp-shot:has(img){ border:0; box-shadow:0 24px 60px -24px rgba(20,20,20,.35); }
+
+  /* Feature rows */
+  .tp-feature{ display:grid; grid-template-columns:1fr 1fr; gap:clamp(24px,5vw,64px); align-items:center; padding:34px 0; }
+  .tp-feature.flip .tp-copy{ order:2; }
+  .tp-num{ font-family:var(--font-mono); font-size:12.5px; color:var(--orange-dark); background:var(--orange-soft); border-radius:20px; padding:3px 12px; display:inline-block; margin-bottom:12px; }
+  .tp-copy h3{ font-family:var(--font-display); font-weight:700; font-size:clamp(24px,3vw,32px); line-height:1.15; margin:0 0 12px; letter-spacing:-.01em; }
+  .tp-copy p{ color:var(--muted); font-size:16px; line-height:1.65; margin:0 0 12px; }
+  .tp-benefit{ font-weight:600; color:var(--ink); }
+  .tp-benefit::before{ content:'✓ '; color:var(--orange); }
+  .tp-tech{ font-size:12.5px; line-height:1.55; color:var(--faint); margin-top:12px; font-family:var(--font-body); }
+  .tp-tech b{ color:var(--muted); font-weight:600; }
+
+  /* Steps */
+  .tp-steps{ display:grid; grid-template-columns:repeat(4,1fr); gap:22px; margin-top:12px; }
+  .tp-step{ background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:22px 20px; }
+  .tp-step i{ font-style:normal; font-family:var(--font-display); font-weight:700; font-size:30px; color:var(--orange); display:block; margin-bottom:6px; }
+  .tp-step h4{ font-family:var(--font-display); font-size:19px; margin:0 0 6px; }
+  .tp-step p{ font-size:14.5px; color:var(--muted); margin:0; line-height:1.55; }
+
+  /* Comparison */
+  .tp-compare{ width:100%; border-collapse:separate; border-spacing:0; margin-top:8px; font-size:15px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .tp-compare th, .tp-compare td{ padding:14px 18px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line); line-height:1.5; }
+  .tp-compare tr:last-child td{ border-bottom:0; }
+  .tp-compare th{ font-family:var(--font-display); font-size:16px; background:var(--surface); }
+  .tp-compare th.us{ background:var(--orange); color:#fff; }
+  .tp-compare td.topic{ font-weight:600; width:24%; }
+  .tp-compare td.them{ color:var(--muted); width:33%; }
+  .tp-compare td.us{ background:#FFF8F2; font-weight:500; }
+  .tp-compare .x{ color:#B5473A; font-weight:700; margin-right:6px; }
+  .tp-compare .ok{ color:var(--orange-dark); font-weight:700; margin-right:6px; }
+
+  /* Small technical block */
+  .tp-under{ background:var(--ink); color:#F1ECE0; border-radius:var(--radius); padding:34px clamp(20px,4vw,44px); }
+  .tp-under h3{ font-family:var(--font-display); font-size:22px; margin:0 0 6px; }
+  .tp-under > p{ font-size:13px; color:#B7AF9E; margin:0 0 18px; }
+  .tp-under ul{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,1fr); gap:10px 36px; }
+  .tp-under li{ font-size:12.5px; line-height:1.55; color:#CFC8B8; padding-left:16px; position:relative; }
+  .tp-under li::before{ content:''; position:absolute; left:0; top:7px; width:6px; height:6px; border-radius:50%; background:var(--orange); }
+  .tp-under li b{ color:#fff; font-weight:600; }
+
+  .tp-cta{ text-align:center; padding:72px 0 80px; }
+  .tp-cta h2{ font-family:var(--font-display); font-weight:700; font-size:clamp(28px,4vw,44px); line-height:1.1; margin:0 auto 14px; max-width:680px; letter-spacing:-.015em; }
+  .tp-cta p{ color:var(--muted); max-width:520px; margin:0 auto 26px; font-size:16px; }
+
+  @media (max-width:820px){
+    .tp-feature{ grid-template-columns:1fr; padding:22px 0; }
+    .tp-feature.flip .tp-copy{ order:0; }
+    .tp-steps{ grid-template-columns:1fr 1fr; }
+    .tp-under ul{ grid-template-columns:1fr; }
+    .tp-compare th, .tp-compare td{ padding:11px 12px; font-size:14px; }
+    .tp-compare td.topic{ width:auto; }
+  }
+  @media (max-width:520px){ .tp-steps{ grid-template-columns:1fr; } .tp-shot.wide{ aspect-ratio:16/10; } }
+</style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="container">
+    <a href="/" class="nav-brand">
+      <img src="/assets/img/ambrawordlogo.png" alt="AMBRA">
+    </a>
+    <div class="nav-links" id="nav-links">
+      <a href="/#latest-events">Our Work</a>
+      <a href="/our-team/">Story</a>
+      <a href="/stories/">Testimonials</a>
+    </div>
+    <div class="nav-right">
+      <a href="/ambra/" class="nav-login">Clients Only</a>
+      <a href="/contact/" class="nav-cta">Inquire</a>
+      <button class="nav-toggle" id="nav-toggle" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</nav>
+
+<main>
+
+  <!-- ===== Hero ===== -->
+  <section class="tp-hero">
+    <div class="container">
+      <p class="section-tag">Templa · by AMBRA</p>
+      <h1>Your whole event, in <em>one page</em> that’s always up to date</h1>
+      <p class="lede">Every AMBRA client gets a private page built just for their event: the music, the band, the schedule, the sound and the invoice. No more digging through emails and files. One link, one version, always the latest.</p>
+      <div class="btn-row">
+        <a href="/contact/" class="btn btn-solid">Plan my event</a>
+        <a href="#how" class="btn btn-outline">See how it works</a>
+      </div>
+      <figure class="tp-shot wide"><b>Screenshot: your event page</b><span>Header with event name + tabs · 01-overview.png</span><img src="/assets/img/templa/01-overview.png" alt="Templa event page overview" loading="lazy" onerror="this.remove()"></figure>
+    </div>
+  </section>
+
+  <!-- ===== What you get ===== -->
+  <section class="section" id="features" style="background:var(--surface)">
+    <div class="container">
+      <div class="section-head">
+        <p class="section-tag">What’s inside your page</p>
+        <h2>Everything you’d ask us about, already answered</h2>
+        <p>Open your link and see exactly where your event stands. No calls to “check on things”.</p>
+      </div>
+
+      <div class="tp-feature">
+        <div class="tp-copy">
+          <span class="tp-num">01 · The music</span>
+          <h3>A setlist you can actually read</h3>
+          <p>See every song in the order it will be played, then flip the view: by artist, by country, by genre or by emotion. You can tell at a glance if the night feels balanced for your guests.</p>
+          <p class="tp-benefit">You approve the vibe, not a spreadsheet.</p>
+          <p class="tp-tech"><b>Under the hood:</b> Setlist, Schedule, By Artist, By Country, By Genre and By Emotion views; one-click “pin a view”; optional Spotify links per song.</p>
+        </div>
+        <figure class="tp-shot"><b>Screenshot: setlist views</b><span>Setlist + “View by” pills · 02-setlist.png</span><img src="/assets/img/templa/02-setlist.png" alt="Setlist with view-by options" loading="lazy" onerror="this.remove()"></figure>
+      </div>
+
+      <div class="tp-feature flip">
+        <div class="tp-copy">
+          <span class="tp-num">02 · The people</span>
+          <h3>Know who’s on stage, and when they rehearse</h3>
+          <p>Your band, their instruments and the rehearsal dates, all in one place. Songs are placed on the rehearsal days, so you know what gets worked on and when.</p>
+          <p class="tp-benefit">No surprises on the day. Everyone is prepared.</p>
+          <p class="tp-tech"><b>Under the hood:</b> Band members, rehearsal calendar with drag-and-drop songs, transport times (venue arrival, pick-up, addresses) and a read-only link for the musicians.</p>
+        </div>
+        <figure class="tp-shot"><b>Screenshot: band &amp; rehearsals</b><span>Members + rehearsal dates · 03-band.png</span><img src="/assets/img/templa/03-band.png" alt="Band and rehearsal dates" loading="lazy" onerror="this.remove()"></figure>
+      </div>
+
+      <div class="tp-feature">
+        <div class="tp-copy">
+          <span class="tp-num">03 · The show</span>
+          <h3>The technical side, handled and visible</h3>
+          <p>Sound, stage and lights are planned inside your page. You can see the stage layout in 2D and 3D, so there are no “I didn’t picture it like that” moments on show day.</p>
+          <p class="tp-benefit">Your venue gets clear answers fast.</p>
+          <p class="tp-tech"><b>Under the hood:</b> audio requirements, input list and speakers tables (copy to Excel or download .xlsx), stage plot upload, 3D stage model with dimensions, lighting notes.</p>
+        </div>
+        <figure class="tp-shot"><b>Screenshot: technical planning</b><span>Stage plot or 3D stage model · 04-technical.png</span><img src="/assets/img/templa/04-technical.png" alt="Technical planning and stage model" loading="lazy" onerror="this.remove()"></figure>
+      </div>
+
+      <div class="tp-feature flip">
+        <div class="tp-copy">
+          <span class="tp-num">04 · The conversation</span>
+          <h3>Leave a note right where you see it</h3>
+          <p>Want a different song, a longer break, another color on stage? Write it on the page. We see it, change it, and mark it done.</p>
+          <p class="tp-benefit">Your feedback never gets lost in a long email thread.</p>
+          <p class="tp-tech"><b>Under the hood:</b> Notes mode with a counter badge and “mark all as resolved”; comments stay attached to the item they refer to.</p>
+        </div>
+        <figure class="tp-shot"><b>Screenshot: notes mode</b><span>A note on a song + the badge · 05-notes.png</span><img src="/assets/img/templa/05-notes.png" alt="Notes on the page" loading="lazy" onerror="this.remove()"></figure>
+      </div>
+
+      <div class="tp-feature">
+        <div class="tp-copy">
+          <span class="tp-num">05 · Show day &amp; after</span>
+          <h3>Meet the musicians. Run the night. Find your invoice.</h3>
+          <p>Share a lineup page with photos, bios, audio and videos of the musicians. On show day, a live mode walks the team through what’s playing now and what’s next. Your invoice lives in the same page.</p>
+          <p class="tp-benefit">From first idea to final invoice, one place.</p>
+          <p class="tp-tech"><b>Under the hood:</b> musician showcase link, live mode (now / next), run-of-show view of setlist times, invoice tab with its own shareable view.</p>
+        </div>
+        <figure class="tp-shot"><b>Screenshot: lineup &amp; invoice</b><span>Musician showcase or live mode · 06-showday.png</span><img src="/assets/img/templa/06-showday.png" alt="Musician showcase and live mode" loading="lazy" onerror="this.remove()"></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== How it works ===== -->
+  <section class="section" id="how">
+    <div class="container">
+      <div class="section-head">
+        <p class="section-tag">How it works</p>
+        <h2>Four simple steps</h2>
+        <p>You don’t install anything or learn a new tool. You get a link.</p>
+      </div>
+      <div class="tp-steps">
+        <div class="tp-step"><i>1</i><h4>We open your page</h4><p>We start from what has worked in our past events and shape it around your event, your venue and your audience.</p></div>
+        <div class="tp-step"><i>2</i><h4>You look and react</h4><p>Open the link on your phone or computer. Browse the setlist, the band and the plan. Leave notes where you want changes.</p></div>
+        <div class="tp-step"><i>3</i><h4>We keep it current</h4><p>Every change we make shows on the same link. Nobody is working from an old version.</p></div>
+        <div class="tp-step"><i>4</i><h4>Show day, no stress</h4><p>The team runs the night from the same page you approved. Afterwards, your invoice is waiting there too.</p></div>
+      </div>
+      <figure class="tp-shot wide"><b>Screenshot: the page on a phone</b><span>Event page opened on mobile · 07-mobile.png</span><img src="/assets/img/templa/07-mobile.png" alt="Templa on a phone" loading="lazy" onerror="this.remove()"></figure>
+    </div>
+  </section>
+
+  <!-- ===== Difference ===== -->
+  <section class="section" id="different" style="background:var(--surface)">
+    <div class="container">
+      <div class="section-head">
+        <p class="section-tag">Why it’s different</p>
+        <h2>Most productions send files. We give you a workspace.</h2>
+        <p>The difference shows up where events usually go wrong: versions, misunderstandings and last-minute scrambling.</p>
+      </div>
+      <table class="tp-compare">
+        <thead><tr><th>&nbsp;</th><th>The usual way</th><th class="us">With Templa</th></tr></thead>
+        <tbody>
+          <tr><td class="topic">Where things live</td><td class="them"><span class="x">✕</span>PDFs, spreadsheets and chats in different places</td><td class="us"><span class="ok">✓</span>One private link for the whole event</td></tr>
+          <tr><td class="topic">Versions</td><td class="them"><span class="x">✕</span>“final_v7_REAL.pdf” and everyone has a different one</td><td class="us"><span class="ok">✓</span>One live version that updates for everyone</td></tr>
+          <tr><td class="topic">The setlist</td><td class="them"><span class="x">✕</span>A list of songs</td><td class="us"><span class="ok">✓</span>Seen by country, genre and emotion so it fits your audience</td></tr>
+          <tr><td class="topic">Technical details</td><td class="them"><span class="x">✕</span>A separate rider the client never opens</td><td class="us"><span class="ok">✓</span>Sound, stage and 3D layout inside the same page</td></tr>
+          <tr><td class="topic">Feedback</td><td class="them"><span class="x">✕</span>Long email threads and calls</td><td class="us"><span class="ok">✓</span>Notes on the exact item, marked resolved when done</td></tr>
+          <tr><td class="topic">Musicians &amp; team</td><td class="them"><span class="x">✕</span>Each person gets a different message</td><td class="us"><span class="ok">✓</span>Same information for everyone, with the right access for each role</td></tr>
+          <tr><td class="topic">Show day</td><td class="them"><span class="x">✕</span>Printed sheets and phone calls</td><td class="us"><span class="ok">✓</span>Live mode: what’s playing now and what’s next</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== Under the hood (small print) ===== -->
+  <section class="section" style="padding-top:60px; padding-bottom:20px">
+    <div class="container">
+      <div class="tp-under">
+        <h3>For the curious: what’s under the hood</h3>
+        <p>The technical part, in short.</p>
+        <ul>
+          <li><b>Private by project.</b> Every event has its own page. Access is by invitation, with roles (Admin, Team, Partner, Client) and permissions for each.</li>
+          <li><b>One shared database.</b> Everything you see is stored centrally, so what you open is always the current version.</li>
+          <li><b>Starts from a template.</b> New projects can copy the structure and songs of a previous one, so we begin from experience, not from a blank page.</li>
+          <li><b>Works on any device.</b> Phone, tablet or computer, no app to install. The Gig Call app can be added to a home screen for the musicians.</li>
+          <li><b>Easy to export.</b> Tables copy straight to Excel or download as .xlsx for your venue or vendors.</li>
+          <li><b>Read-only links.</b> Musicians and guests can get a view-only link that shows what they need and nothing else.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== CTA ===== -->
+  <section class="tp-cta">
+    <div class="container">
+      <h2>Ready to see your event in Templa?</h2>
+      <p>Tell us about your event. We’ll show you what your page would look like and what your night could sound like.</p>
+      <div class="section-cta" style="margin-top:0"><a href="/contact/" class="btn btn-solid">Inquire</a></div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-col">
+      <h4>Location</h4>
+      <p>Brookline, Boston, MA</p>
+    </div>
+    <p class="footer-copyright">© Copyright {{ site.time | date: '%Y' }} by AMBRA Music Productions. All Rights Reserved.</p>
+    <div class="footer-col">
+      <h4>Contact</h4>
+      <a href="mailto:info@ambralp.com" class="footer-email">info@ambralp.com</a>
+    </div>
+  </div>
+  <p class="footer-fine-print">
+    <a href="https://emnlatam.github.io/emn/" target="_blank" rel="noopener">Escuela de Música y Negocios Partner Company</a>
+  </p>
+</footer>
+
+<script>
+  document.getElementById('nav-toggle').addEventListener('click', () => {
+    document.getElementById('nav-links').classList.toggle('open');
+  });
+  document.querySelectorAll('.nav-links a').forEach(a => {
+    a.addEventListener('click', () => document.getElementById('nav-links').classList.remove('open'));
+  });
+</script>
+
+</body>
+</html>

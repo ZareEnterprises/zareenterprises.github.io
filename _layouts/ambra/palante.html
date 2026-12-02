@@ -1815,7 +1815,7 @@ function renderSetsContainer(){
     endRow.innerHTML = `
       <div class="rail-end">
         <span class="rail-dot"></span>
-        <b class="rail-time">${closingLabel}</b>
+        <b class="rail-time rail-end-time" data-editable title="Click to change when the show ends">${closingLabel}</b>
         <span class="rail-end-label">Show ends</span>
       </div>
     `;
@@ -1878,10 +1878,12 @@ function wireSetEditing(){
   }
   m = str.match(/^(\d{1,2})h?(\d{2})$/);
   if(m) return `${String(m[1]).padStart(2,'0')}:${m[2]}`;
+  m = str.match(/^(\d{1,2})\s*h?$/); // a plain hour: "23" or "23h" -> 23:00
+  if(m && parseInt(m[1], 10) <= 24) return `${String(parseInt(m[1], 10) % 24).padStart(2,'0')}:00`;
   return null;
 }
 
-document.querySelectorAll('.rail-time').forEach(el => {
+document.querySelectorAll('.rail-time:not(.rail-end-time)').forEach(el => {
     el.setAttribute('contenteditable', 'true');
     el.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); el.blur(); } });
     el.addEventListener('blur', async () => {
@@ -1906,6 +1908,29 @@ document.querySelectorAll('.rail-time').forEach(el => {
       const withRail = el.closest('.set-with-rail');
       const setName = withRail.querySelector('.set-block').dataset.setNumber;
       await saveSetField(setName, 'set_duration', el.textContent.trim());
+    });
+  });
+  // "Show ends" time: typing an end time saves the last set's duration
+  // (end - start), so 22:00 -> 23 stores "1h" and the marker reads 23:00.
+  document.querySelectorAll('.rail-end-time[data-editable]').forEach(el => {
+    el.setAttribute('contenteditable', 'true');
+    el.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); el.blur(); } });
+    el.addEventListener('blur', async () => {
+      const last = showLastSet();
+      const parsed = parseTimeInput(el.textContent.trim());
+      if(!last || !parsed){
+        if(!parsed && el.textContent.trim()) alert('Could not read that time. Try formats like 23, 23:00 or 11pm.');
+        renderTable();
+        return;
+      }
+      const [sh, sm] = last.set_time.split(':').map(Number);
+      const [eh, em] = parsed.split(':').map(Number);
+      let dur = (eh*60 + em) - (sh*60 + sm);
+      if(dur <= 0) dur += 24*60; // ends after midnight
+      const h = Math.floor(dur / 60), m = dur % 60;
+      const label = h && m ? `${h}h ${m}min` : h ? `${h}h` : `${m} min`;
+      await saveSetField(last.set_number, 'set_duration', label);
+      renderTable();
     });
   });
 
@@ -4007,14 +4032,18 @@ document.querySelectorAll('.band-subtabs .tech-subtab').forEach(pill => {
 });
 
 /* ============ SCHEDULE TAB ============ */
-function computeShowEndLabel(){
+// The set that ends last -- its duration decides the "Show ends" time.
+function showLastSet(){
   const timedSets = sets.filter(s => s.set_time);
   if(!timedSets.length) return null;
-  const last = timedSets.reduce((latest, s) => {
+  return timedSets.reduce((latest, s) => {
     const [hh, mm] = s.set_time.split(':').map(Number);
     const end = hh * 60 + mm + parseDurationMinutes(s.set_duration);
     return end > latest.end ? { end, set: s } : latest;
   }, { end: -1, set: null }).set;
+}
+function computeShowEndLabel(){
+  const last = showLastSet();
   if(!last) return null;
   const [hh, mm] = last.set_time.split(':').map(Number);
   const endMinutes = hh * 60 + mm + parseDurationMinutes(last.set_duration);
@@ -5138,7 +5167,7 @@ function renderLights(){
     endRow.innerHTML = `
       <div class="rail-end">
         <span class="rail-dot"></span>
-        <b class="rail-time">${closingLabel}</b>
+        <b class="rail-time rail-end-time">${closingLabel}</b>
         <span class="rail-end-label">Show ends</span>
       </div>
     `;

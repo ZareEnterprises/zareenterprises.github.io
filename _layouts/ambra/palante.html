@@ -485,6 +485,22 @@
   </div>
 </div>
 
+<!-- Live Mode chooser: By Set (one slide per set, the original mode) or
+     By Song (one slide per song, start times built from song durations). -->
+<div class="overlay" id="overlay-live-choice">
+  <div class="modal" style="max-width:420px;text-align:center">
+    <h2>Live Mode</h2>
+    <p class="hint" style="margin-bottom:20px">How do you want to follow the show?</p>
+    <div class="live-choice-row">
+      <button class="live-choice-btn" type="button" data-live-by="set"><b>By Set</b><small>One slide per set</small></button>
+      <button class="live-choice-btn" type="button" data-live-by="song"><b>By Song</b><small>One slide per song, timed by its duration</small></button>
+    </div>
+    <div class="modal-actions" style="justify-content:center;margin-top:16px">
+      <button class="btn" id="btnLiveChoiceCancel" type="button" style="background:var(--surface);color:var(--text);border:1px solid var(--line)">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <!-- Generic in-app confirm modal (replaces window.confirm() where used via confirmInApp()) -->
 <div class="overlay" id="overlay-confirm">
   <div class="modal" style="max-width:400px;text-align:center">
@@ -4353,9 +4369,43 @@ function liveModeOrderedSets(){
 function formatSetTime(setInfo){
   if(!setInfo.set_time) return null;
   const [hh, mm] = setInfo.set_time.split(':').map(Number);
+  return formatClockMinutes(hh*60 + mm);
+}
+
+// Minutes since midnight (may carry a fraction = seconds) -> "8:03 PM",
+// or "8:03:30 PM" when the start does not fall on a whole minute.
+function formatClockMinutes(totalMin){
+  const totalSec = Math.round(totalMin * 60);
+  const daySec = ((totalSec % 86400) + 86400) % 86400;
+  const hh = Math.floor(daySec / 3600), mm = Math.floor((daySec % 3600) / 60), ss = daySec % 60;
   const period = hh >= 12 ? 'PM' : 'AM';
   const h12 = hh % 12 === 0 ? 12 : hh % 12;
-  return `${h12}:${String(mm).padStart(2,'0')} ${period}`;
+  return `${h12}:${String(mm).padStart(2,'0')}${ss ? ':' + String(ss).padStart(2,'0') : ''} ${period}`;
+}
+
+function setStartMinutes(setInfo){
+  if(!setInfo || !setInfo.set_time) return null;
+  const [hh, mm] = setInfo.set_time.split(':').map(Number);
+  return hh*60 + mm;
+}
+
+// Song "Duration" cell -> minutes. Accepts 3:30, 1:02:30, 3.5, 3, "3 min".
+// Returns null when empty or unreadable.
+function parseSongDurationMinutes(str){
+  if(!str) return null;
+  const s = String(str).trim().toLowerCase();
+  if(/^\d+(:\d{1,2}){1,2}$/.test(s)){
+    const p = s.split(':').map(Number);
+    return p.length === 3 ? p[0]*60 + p[1] + p[2]/60 : p[0] + p[1]/60;
+  }
+  const n = s.match(/^(\d+(?:\.\d+)?)\s*(m|min|mins|minutes)?$/);
+  return n ? parseFloat(n[1]) : null;
+}
+const LIVE_SONG_DEFAULT_MIN = 3.5; // used when a song has no duration yet
+
+function formatSongLength(min){
+  const sec = Math.round(min * 60);
+  return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
 }
 
 // Flattens a set (song set or interlude) into what Live Mode actually shows:
@@ -4381,6 +4431,67 @@ function describeSetForLiveMode(setInfo){
   };
 }
 
+/* Live Mode works on a flat list of "items". By Set: one item per set (the
+   original behaviour). By Song: one item per song, in set order then song
+   order; each song starts where the previous one ended (start of its set =
+   the set's own time when it has one, otherwise right after the previous
+   item). Interludes stay as one item, lasting their set_duration. */
+let liveModeBy = 'set';
+
+function liveModeItems(){
+  const ordered = liveModeOrderedSets();
+  if(liveModeBy !== 'song'){
+    return ordered.map(s => {
+      const d = describeSetForLiveMode(s);
+      return { key: 'set:' + s.id, name: d.name, timeLabel: d.timeLabel, sub: d.sub, lines: d.lines, color: s.color, startMin: setStartMinutes(s) };
+    });
+  }
+  const items = [];
+  let cursor = null; // minutes since midnight where the next item starts
+  ordered.forEach(setInfo => {
+    const own = setStartMinutes(setInfo);
+    if(own != null) cursor = own;
+    if(setInfo.set_type === 'interlude'){
+      const d = describeSetForLiveMode(setInfo);
+      items.push({ key: 'set:' + setInfo.id, name: d.name, timeLabel: cursor != null ? formatClockMinutes(cursor) : null, sub: 'Interlude', lines: d.lines, color: setInfo.color, startMin: cursor });
+      if(cursor != null) cursor += parseDurationMinutes(setInfo.set_duration);
+      return;
+    }
+    const setSongs = songs.filter(s => s.set_number === setInfo.set_number).sort((a,b)=>(a.song_order||0)-(b.song_order||0));
+    setSongs.forEach((song, i) => {
+      const parsed = parseSongDurationMinutes(song.duration);
+      const len = parsed != null && parsed > 0 ? parsed : LIVE_SONG_DEFAULT_MIN;
+      const lines = [];
+      if(song.artist) lines.push({ text: song.artist, comment: null });
+      if(song.comments) lines.push({ text: song.comments, comment: null });
+      items.push({
+        key: 'song:' + song.id,
+        name: song.song_name || 'Untitled',
+        timeLabel: cursor != null ? formatClockMinutes(cursor) : null,
+        sub: `${setInfo.set_number} · Song ${i+1} of ${setSongs.length} · ${parsed != null ? formatSongLength(len) : 'no duration (' + formatSongLength(len) + ' used)'}`,
+        lines,
+        color: setInfo.color,
+        startMin: cursor
+      });
+      if(cursor != null) cursor += len;
+    });
+  });
+  return items;
+}
+
+// Hide/Show: greys out a slide. Saved per project + mode in this browser so a
+// reload mid-show keeps it.
+function liveHiddenStoreKey(){ return `ambra-live-hidden:${currentProjectId || 'none'}:${liveModeBy}`; }
+function liveHiddenSet(){
+  try { return new Set(JSON.parse(localStorage.getItem(liveHiddenStoreKey()) || '[]')); } catch(e){ return new Set(); }
+}
+function toggleLiveHidden(key){
+  const hidden = liveHiddenSet();
+  if(hidden.has(key)) hidden.delete(key); else hidden.add(key);
+  try { localStorage.setItem(liveHiddenStoreKey(), JSON.stringify([...hidden])); } catch(e){}
+  return hidden.has(key);
+}
+
 const LIVE_MODE_ROLE_LABELS = { prev:'Just happened', now:'Now', next:'Next' };
 
 // Builds one slide: role is 'prev' | 'now' | 'next' and drives both the tag
@@ -4388,35 +4499,44 @@ const LIVE_MODE_ROLE_LABELS = { prev:'Just happened', now:'Now', next:'Next' };
 // slide count changes transiently during a push (see goLiveMode()) and each
 // slide must stay a fixed, equal width regardless of how many currently
 // exist in the track.
-function createLiveModeSlide(setInfo, role, widthPx){
+function createLiveModeSlide(item, role, widthPx){
   const isNow = role === 'now';
   const slide = document.createElement('div');
-  slide.className = 'live-mode-slide' + (isNow ? ' is-now' : '');
+  const hidden = !!(item && liveHiddenSet().has(item.key));
+  slide.className = 'live-mode-slide' + (isNow ? ' is-now' : '') + (hidden ? ' is-hidden' : '');
   slide.dataset.role = role;
   slide.style.width = widthPx + 'px';
 
   const panel = document.createElement('div');
   panel.className = 'live-mode-panel';
-  panel.style.borderColor = setInfo && setInfo.color ? setInfo.color : '';
+  panel.style.borderColor = item && item.color ? item.color : '';
 
   const tag = document.createElement('span');
   tag.className = 'live-mode-tag';
   tag.textContent = LIVE_MODE_ROLE_LABELS[role];
   panel.appendChild(tag);
 
+  if(item){
+    const hideBtn = document.createElement('button');
+    hideBtn.type = 'button';
+    hideBtn.className = 'live-hide-btn';
+    hideBtn.dataset.key = item.key;
+    hideBtn.textContent = hidden ? 'Show' : '✕ Hide';
+    panel.appendChild(hideBtn);
+  }
+
   const body = document.createElement('div');
   body.className = 'live-mode-panel-body';
-  if(!setInfo){
+  if(!item){
     body.innerHTML = '<span class="lm-empty">—</span>';
   } else {
-    const d = describeSetForLiveMode(setInfo);
     const maxLines = isNow ? 8 : 3;
-    const shown = d.lines.slice(0, maxLines);
-    const extra = d.lines.length - shown.length;
+    const shown = item.lines.slice(0, maxLines);
+    const extra = item.lines.length - shown.length;
     body.innerHTML = `
-      <span class="lm-set-name">${escapeHtml(d.name)}</span>
-      ${d.timeLabel ? `<span class="lm-set-time">${d.timeLabel}</span>` : ''}
-      <span class="lm-set-sub">${escapeHtml(d.sub)}</span>
+      <span class="lm-set-name">${escapeHtml(item.name)}</span>
+      ${item.timeLabel ? `<span class="lm-set-time">${item.timeLabel}</span>` : ''}
+      <span class="lm-set-sub">${escapeHtml(item.sub)}</span>
       ${shown.length ? `<div class="lm-song-list">${shown.map(l => `<span class="lm-song-item">${escapeHtml(l.text)}${l.comment ? `<span class="lm-song-comment"> — ${escapeHtml(l.comment)}</span>` : ''}</span>`).join('')}${extra > 0 ? `<span class="lm-song-item">+${extra} more</span>` : ''}</div>` : ''}
     `;
   }
@@ -4436,17 +4556,20 @@ let liveModeIndex = 0;
 let liveModeClockTimer = null;
 let liveModeAnimating = false;
 
-// Opening Live Mode mid-show should land near where the show actually is,
-// not always at set #1 -- the last set whose scheduled time has already
-// passed is the best guess for "what should be happening right now".
-function liveModeBestStartIndex(orderedSets){
+function nowMinutesPrecise(){
   const now = new Date();
-  const nowMinutes = now.getHours()*60 + now.getMinutes();
+  return now.getHours()*60 + now.getMinutes() + now.getSeconds()/60;
+}
+
+// Opening Live Mode mid-show should land near where the show actually is,
+// not always at item #1 -- the last item whose start time has already
+// passed is the best guess for "what should be happening right now".
+function liveModeBestStartIndex(items){
+  const nowMin = nowMinutesPrecise();
   let best = 0;
-  orderedSets.forEach((s, i) => {
-    if(!s.set_time) return;
-    const [hh, mm] = s.set_time.split(':').map(Number);
-    if(hh*60+mm <= nowMinutes) best = i;
+  items.forEach((it, i) => {
+    if(it.startMin == null) return;
+    if(it.startMin <= nowMin) best = i;
   });
   return best;
 }
@@ -4460,27 +4583,27 @@ function renderLiveModeTrack(){
   const viewport = document.getElementById('liveModeStripViewport');
   const prevBtn = document.getElementById('btnLivePrev');
   const nextBtn = document.getElementById('btnLiveNext');
-  const orderedSets = liveModeOrderedSets();
+  const items = liveModeItems();
 
   track.style.transition = 'none';
   track.style.transform = '';
   track.innerHTML = '';
 
-  if(!orderedSets.length){
+  if(!items.length){
     track.appendChild(createLiveModeSlide(null, 'now', viewport.clientWidth));
     prevBtn.disabled = true;
     nextBtn.disabled = true;
     return;
   }
 
-  liveModeIndex = Math.max(0, Math.min(liveModeIndex, orderedSets.length - 1));
+  liveModeIndex = Math.max(0, Math.min(liveModeIndex, items.length - 1));
   const slideWidth = viewport.clientWidth / 3;
   [['prev', -1], ['now', 0], ['next', 1]].forEach(([role, offset]) => {
-    track.appendChild(createLiveModeSlide(orderedSets[liveModeIndex + offset] || null, role, slideWidth));
+    track.appendChild(createLiveModeSlide(items[liveModeIndex + offset] || null, role, slideWidth));
   });
 
   prevBtn.disabled = liveModeIndex <= 0;
-  nextBtn.disabled = liveModeIndex >= orderedSets.length - 1;
+  nextBtn.disabled = liveModeIndex >= items.length - 1;
   updateLiveModeDrift();
 }
 
@@ -4491,30 +4614,33 @@ function formatDriftMinutes(absMin){
   const h = Math.floor(absMin / 60), m = absMin % 60;
   return m ? `${h}h ${m}m` : `${h}h`;
 }
+// Songs are minutes long, so in By Song a gap under a minute reads in seconds.
+function formatDriftPrecise(absMinFloat){
+  if(absMinFloat < 1) return `${Math.round(absMinFloat * 60)} s`;
+  return formatDriftMinutes(Math.round(absMinFloat));
+}
 
-// Compares the real clock against the current set's scheduled time — this
+// Compares the real clock against the current item's start time -- this
 // is what actually answers "are we missing anything" at a glance.
 function updateLiveModeDrift(){
   const driftEl = document.querySelector('.live-mode-slide.is-now .live-mode-drift');
-  const orderedSets = liveModeOrderedSets();
-  const current = orderedSets[liveModeIndex];
-  if(!driftEl || !current || !current.set_time){ if(driftEl) driftEl.style.display = 'none'; return; }
-  const [hh, mm] = current.set_time.split(':').map(Number);
-  const now = new Date();
-  const diffMin = Math.round((now.getHours()*60 + now.getMinutes() + now.getSeconds()/60) - (hh*60+mm));
+  const current = liveModeItems()[liveModeIndex];
+  if(!driftEl || !current || current.startMin == null){ if(driftEl) driftEl.style.display = 'none'; return; }
+  const diff = nowMinutesPrecise() - current.startMin;
+  const onTimeWindow = liveModeBy === 'song' ? 0.5 : 2; // 30 s per song, 2 min per set
   driftEl.style.display = 'block';
-  if(Math.abs(diffMin) <= 2){
+  if(Math.abs(diff) <= onTimeWindow){
     driftEl.className = 'live-mode-drift on-time';
     driftEl.textContent = '● On time';
-  } else if(diffMin > 0){
+  } else if(diff > 0){
     driftEl.className = 'live-mode-drift behind';
-    driftEl.textContent = `● ${formatDriftMinutes(diffMin)} behind schedule`;
+    driftEl.textContent = `● ${formatDriftPrecise(diff)} behind schedule`;
   } else {
     // "X ahead of schedule" implies you somehow ran early -- confusing when
     // the truth is just "this hasn't started yet". "Starts in X" says the
     // same thing (now is before its scheduled time) without that confusion.
     driftEl.className = 'live-mode-drift ahead';
-    driftEl.textContent = `● Starts in ${formatDriftMinutes(Math.abs(diffMin))}`;
+    driftEl.textContent = `● Starts in ${formatDriftPrecise(Math.abs(diff))}`;
   }
 }
 
@@ -4530,9 +4656,9 @@ function updateLiveClock(){
 // settles the track is fully rebuilt at rest via renderLiveModeTrack().
 function goLiveMode(delta){
   if(liveModeAnimating) return;
-  const orderedSets = liveModeOrderedSets();
+  const items = liveModeItems();
   const proposedIndex = liveModeIndex + delta;
-  if(!orderedSets.length || proposedIndex < 0 || proposedIndex > orderedSets.length - 1) return;
+  if(!items.length || proposedIndex < 0 || proposedIndex > items.length - 1) return;
 
   liveModeAnimating = true;
   const track = document.getElementById('liveModeTrack');
@@ -4544,7 +4670,7 @@ function goLiveMode(delta){
     // Next: append what will become the new "next" slide, then slide the
     // whole track one width to the left -- old "now" ends up where "prev"
     // was, old "next" ends up where "now" was, this new one lands in "next".
-    const incoming = createLiveModeSlide(orderedSets[proposedIndex + 1] || null, 'next', slideWidth);
+    const incoming = createLiveModeSlide(items[proposedIndex + 1] || null, 'next', slideWidth);
     track.appendChild(incoming);
     track.style.transition = `transform ${DURATION}ms ease`;
     void track.offsetWidth;
@@ -4554,7 +4680,7 @@ function goLiveMode(delta){
     // the front would otherwise instantly shove the visible 3 to the right,
     // so the track is first nudged +slideWidth (with transitions off) to
     // cancel that out before animating back to 0.
-    const incoming = createLiveModeSlide(orderedSets[proposedIndex - 1] || null, 'prev', slideWidth);
+    const incoming = createLiveModeSlide(items[proposedIndex - 1] || null, 'prev', slideWidth);
     track.insertBefore(incoming, track.firstChild);
     track.style.transition = 'none';
     track.style.transform = `translateX(${slideWidth}px)`;
@@ -4570,12 +4696,15 @@ function goLiveMode(delta){
   }, DURATION);
 }
 
-function openLiveMode(){
-  const orderedSets = liveModeOrderedSets();
-  liveModeIndex = orderedSets.length ? liveModeBestStartIndex(orderedSets) : 0;
+function openLiveMode(by){
+  liveModeBy = by === 'song' ? 'song' : 'set';
+  const items = liveModeItems();
+  liveModeIndex = items.length ? liveModeBestStartIndex(items) : 0;
+  document.getElementById('btnExitLiveMode').textContent = `✕ Exit Live Mode · By ${liveModeBy === 'song' ? 'Song' : 'Set'}`;
   document.getElementById('liveModeOverlay').style.display = 'flex';
   renderLiveModeTrack(); // after display:flex, so viewport.clientWidth is real
   updateLiveClock();
+  clearInterval(liveModeClockTimer);
   liveModeClockTimer = setInterval(() => { updateLiveClock(); updateLiveModeDrift(); }, 1000);
 }
 function closeLiveMode(){
@@ -4584,20 +4713,40 @@ function closeLiveMode(){
   liveModeClockTimer = null;
 }
 
-document.getElementById('btnLiveMode').addEventListener('click', openLiveMode);
+// The Live Mode button first asks By Set or By Song.
+const liveChoiceOverlay = document.getElementById('overlay-live-choice');
+document.getElementById('btnLiveMode').addEventListener('click', () => liveChoiceOverlay.classList.add('open'));
+document.getElementById('btnLiveChoiceCancel').addEventListener('click', () => liveChoiceOverlay.classList.remove('open'));
+liveChoiceOverlay.addEventListener('click', (e) => {
+  if(e.target === liveChoiceOverlay){ liveChoiceOverlay.classList.remove('open'); return; }
+  const btn = e.target.closest('[data-live-by]');
+  if(!btn) return;
+  liveChoiceOverlay.classList.remove('open');
+  openLiveMode(btn.dataset.liveBy);
+});
 document.getElementById('btnExitLiveMode').addEventListener('click', closeLiveMode);
 document.getElementById('btnLivePrev').addEventListener('click', () => goLiveMode(-1));
 document.getElementById('btnLiveNext').addEventListener('click', () => goLiveMode(1));
 // Tapping the side slides themselves also navigates -- bigger, more natural
 // touch targets than the buttons alone on a tablet. Delegated on the
 // viewport (not the slides directly), since goLiveMode() and every re-render
-// replace the slide elements entirely.
+// replace the slide elements entirely. The small Hide/Show button only
+// toggles grey on its slide and never navigates.
 document.getElementById('liveModeStripViewport').addEventListener('click', (e) => {
+  const hideBtn = e.target.closest('.live-hide-btn');
+  if(hideBtn){
+    e.stopPropagation();
+    const nowHidden = toggleLiveHidden(hideBtn.dataset.key);
+    const slide = hideBtn.closest('.live-mode-slide');
+    if(slide) slide.classList.toggle('is-hidden', nowHidden);
+    hideBtn.textContent = nowHidden ? 'Show' : '✕ Hide';
+    return;
+  }
   const slide = e.target.closest('.live-mode-slide');
   if(!slide) return;
   if(slide.dataset.role === 'prev'){ if(liveModeIndex > 0) goLiveMode(-1); }
   else if(slide.dataset.role === 'next'){
-    if(liveModeIndex < liveModeOrderedSets().length - 1) goLiveMode(1);
+    if(liveModeIndex < liveModeItems().length - 1) goLiveMode(1);
   }
 });
 
@@ -4622,7 +4771,7 @@ liveModeStripViewportEl.addEventListener('touchend', (e) => {
   const SWIPE_THRESHOLD = 50; // px -- and must be more horizontal than vertical, so it doesn't fight a vertical song-list scroll
   if(Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy)){
     e.preventDefault(); // a real swipe, not a tap -- don't let a synthetic click also fire and double-navigate
-    if(dx < 0){ if(liveModeIndex < liveModeOrderedSets().length - 1) goLiveMode(1); }
+    if(dx < 0){ if(liveModeIndex < liveModeItems().length - 1) goLiveMode(1); }
     else { if(liveModeIndex > 0) goLiveMode(-1); }
   }
 });

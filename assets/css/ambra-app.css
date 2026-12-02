@@ -1107,6 +1107,28 @@ button.live-mode-panel:active{ transform:scale(.99); }
   border:2px solid var(--gold); background:var(--surface-2);
   box-shadow:0 0 0 6px rgba(217,138,61,0.08);
 }
+/* Hide/Show toggle: small button in each slide's corner; a hidden slide goes grey */
+.live-mode-panel{ position:relative; }
+.live-hide-btn{
+  position:absolute; top:8px; right:8px; z-index:2;
+  font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.04em;
+  padding:3px 8px; border-radius:999px; border:1px solid var(--line);
+  background:var(--surface); color:var(--text-muted); cursor:pointer;
+}
+.live-hide-btn:hover{ border-color:var(--gold); color:var(--text); }
+.live-mode-slide.is-hidden .live-mode-panel{
+  filter:grayscale(1); background:#2a2a2a; border-color:#555 !important; box-shadow:none; opacity:.45;
+}
+/* By Set / By Song chooser */
+.live-choice-row{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+.live-choice-btn{
+  flex:1 1 150px; display:flex; flex-direction:column; gap:6px; align-items:center;
+  padding:18px 14px; border-radius:var(--radius); border:1px solid var(--line);
+  background:var(--surface-2); color:var(--text); cursor:pointer; font-family:'Inter',sans-serif;
+}
+.live-choice-btn b{ font-family:'Fraunces',serif; font-size:19px; }
+.live-choice-btn small{ font-size:11.5px; color:var(--text-muted); }
+.live-choice-btn:hover{ border-color:var(--gold); }
 .live-mode-tag{
   font-family:'IBM Plex Mono',monospace; font-size:11.5px; font-weight:600; letter-spacing:.1em;
   text-transform:uppercase; color:var(--text-faint); margin-bottom:14px;

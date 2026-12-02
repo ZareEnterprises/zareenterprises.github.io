@@ -4447,6 +4447,7 @@ function liveModeItems(){
     });
   }
   const items = [];
+  const hidden = liveHiddenSet(); // hidden songs give their time to the songs after them
   let cursor = null; // minutes since midnight where the next item starts
   ordered.forEach(setInfo => {
     const own = setStartMinutes(setInfo);
@@ -4454,7 +4455,7 @@ function liveModeItems(){
     if(setInfo.set_type === 'interlude'){
       const d = describeSetForLiveMode(setInfo);
       items.push({ key: 'set:' + setInfo.id, name: d.name, timeLabel: cursor != null ? formatClockMinutes(cursor) : null, sub: 'Interlude', lines: d.lines, color: setInfo.color, startMin: cursor });
-      if(cursor != null) cursor += parseDurationMinutes(setInfo.set_duration);
+      if(cursor != null && !hidden.has('set:' + setInfo.id)) cursor += parseDurationMinutes(setInfo.set_duration);
       return;
     }
     const setSongs = songs.filter(s => s.set_number === setInfo.set_number).sort((a,b)=>(a.song_order||0)-(b.song_order||0));
@@ -4473,7 +4474,7 @@ function liveModeItems(){
         color: setInfo.color,
         startMin: cursor
       });
-      if(cursor != null) cursor += len;
+      if(cursor != null && !hidden.has('song:' + song.id)) cursor += len;
     });
   });
   return items;
@@ -4736,10 +4737,10 @@ document.getElementById('liveModeStripViewport').addEventListener('click', (e) =
   const hideBtn = e.target.closest('.live-hide-btn');
   if(hideBtn){
     e.stopPropagation();
-    const nowHidden = toggleLiveHidden(hideBtn.dataset.key);
-    const slide = hideBtn.closest('.live-mode-slide');
-    if(slide) slide.classList.toggle('is-hidden', nowHidden);
-    hideBtn.textContent = nowHidden ? 'Show' : '✕ Hide';
+    toggleLiveHidden(hideBtn.dataset.key);
+    // Full re-render: in By Song a hidden song's minutes are removed from the
+    // timeline, so every following start time (and the drift) moves.
+    if(!liveModeAnimating) renderLiveModeTrack();
     return;
   }
   const slide = e.target.closest('.live-mode-slide');

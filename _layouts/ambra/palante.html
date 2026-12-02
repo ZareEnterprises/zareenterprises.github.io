@@ -4755,12 +4755,14 @@ function goLiveMode(delta){
   } else {
     // Previous: prepend what will become the new "prev" slide. Adding it at
     // the front would otherwise instantly shove the visible 3 to the right,
-    // so the track is first nudged +slideWidth (with transitions off) to
+    // so the track is first nudged -slideWidth (with transitions off) to
     // cancel that out before animating back to 0.
     const incoming = createLiveModeSlide(items[proposedIndex - 1] || null, 'prev', slideWidth);
     track.insertBefore(incoming, track.firstChild);
     track.style.transition = 'none';
-    track.style.transform = `translateX(${slideWidth}px)`;
+    // -slideWidth keeps the visible 3 in place after the prepend; animating
+    // to 0 then slides everything RIGHT by one slide (mirror of Next).
+    track.style.transform = `translateX(${-slideWidth}px)`;
     void track.offsetWidth;
     track.style.transition = `transform ${DURATION}ms ease`;
     track.style.transform = 'translateX(0)';

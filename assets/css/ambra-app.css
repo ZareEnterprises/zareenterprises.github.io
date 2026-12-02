@@ -1446,3 +1446,109 @@ body.musician-portal .mv-rehearsal-card a{ color:#FFFFFF; text-decoration:underl
 /* Day of the Concert card — all text white */
 body.musician-portal .mv-daytime-row{ --text:#FFFFFF; --text-faint:#FFFFFF; }
 body.musician-portal .mv-daytime-label{ color:#FFFFFF; }
+
+/* ================================================================
+   PHONE (portrait) — Templa project pages.
+   Kept at the very end on purpose: several desktop rules above are
+   declared after the older 900px query and would otherwise win.
+   ================================================================ */
+.cell-wrap{ display:contents; } /* desktop: invisible wrapper, grid unchanged */
+
+@media (hover:none){
+  /* no hover on touch screens: show the controls that only appeared on hover */
+  .row-remove-btn, .band-row .edit-pencil{ opacity:.7; }
+}
+
+@media (max-width:900px){
+  .band-layout, .stage-layout, .rehearsal-dates-layout, .transport-layout{ grid-template-columns:1fr; }
+  .band-layout > *, .stage-layout > *, .rehearsal-dates-layout > *{ min-width:0; }
+}
+
+@media (max-width:600px){
+  /* Header */
+  header.top{ padding:18px 16px 14px; }
+  .top-logo{ top:14px; right:14px; width:40px; }
+  .eyebrow{ font-size:10px; letter-spacing:.12em; padding-right:48px; }
+  h1{ font-size:25px; line-height:1.15; padding-right:44px; }
+  .sub{ font-size:12.5px; }
+
+  /* Tabs: compact and not sticky, so they don't eat half the screen */
+  nav.tabs{ position:static; padding:8px 10px; gap:4px; }
+  .tab-btn{ padding:8px 10px; font-size:10.5px; letter-spacing:.04em; border-radius:8px; }
+  .tab-divider{ display:none; }
+  .nav-right-group{ gap:6px; margin-left:0; width:100%; flex-wrap:wrap; }
+  nav.tabs .pill{ padding:5px 10px; font-size:11px; }
+  .band-switcher .pill{ padding:5px 10px; max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  main{ padding:14px 10px 40px; }
+  .toolbar{ gap:10px; margin-bottom:12px; }
+  .view-by-bar{ gap:5px; }
+  .view-by-bar .pill, .pill{ padding:6px 10px; font-size:11.5px; }
+  .toolbar-actions{ align-items:stretch; width:100%; }
+
+  /* Setlist: narrow time rail */
+  .set-with-rail{ gap:6px; }
+  .set-time-rail, .rail-end{ width:46px; padding-right:12px; padding-top:12px; }
+  .rail-time, .rail-end .rail-time{ font-size:13.5px; }
+  .rail-dur{ font-size:9.5px; }
+  .rail-end-label{ font-size:8px; text-align:right; }
+  .set-block{ margin-bottom:22px; }
+  .set-head{ padding:10px 12px; }
+  .set-head .name{ font-size:15.5px; }
+
+  /* Song rows become cards: title on top, the other fields in 2 columns
+     with their names above them */
+  .song-row{ grid-template-columns:16px 8px minmax(0,1fr) auto; gap:8px; padding:12px 10px; }
+  .song-grid-row{ grid-template-columns:repeat(2, minmax(0,1fr)) !important; gap:8px 10px; }
+  .song-grid-row .song-cell{ grid-column:1 / -1; }
+  .song-grid-row > .cell:empty{ display:none; }
+  .cell-wrap{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .cell-wrap::before{
+    content:attr(data-label); font-family:'IBM Plex Mono',monospace; font-size:9px;
+    text-transform:uppercase; letter-spacing:.06em; color:var(--text-faint);
+  }
+  .cell-wrap > *{ width:100%; min-width:0; }
+  .duration-cell{ text-align:left; }
+  .song-cell .title-edit{ font-size:16px; }
+  .aligned-header{ grid-template-columns:16px 8px minmax(0,1fr) auto; padding:4px 10px; gap:8px; }
+  .aligned-header .col-labels{ display:flex !important; justify-content:flex-end; }
+  .aligned-header .col-labels > span:not(.add-col-anchor){ display:none; }
+  .row-remove-btn{ opacity:.7; }
+
+  /* Interlude rows: description full width, then 2 + 1 below */
+  .interlude-head{ display:none; }
+  .interlude-row{ grid-template-columns:16px 8px minmax(0,1fr) minmax(0,1fr) 20px; gap:6px 8px; padding:10px; }
+  .interlude-row > :nth-child(1){ grid-column:1; grid-row:1 / span 3; }
+  .interlude-row > :nth-child(2){ grid-column:2; grid-row:1 / span 3; }
+  .interlude-row > :nth-child(3){ grid-column:3 / 5; grid-row:1; }
+  .interlude-row > :nth-child(4){ grid-column:3; grid-row:2; }
+  .interlude-row > :nth-child(5){ grid-column:4; grid-row:2; }
+  .interlude-row > :nth-child(6){ grid-column:3 / 5; grid-row:3; }
+  .interlude-row > :nth-child(7){ grid-column:5; grid-row:1; }
+
+  /* Wide data tables scroll sideways inside their own box, never the page */
+  #lights-container .set-block, *:has(> .input-list-head), .member-list-box{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .lights-head, .lights-row{ min-width:660px; }
+  .input-list-head, .input-list-row{ min-width:600px; }
+  .set-block:has(> .transport-head){ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .transport-head, .transport-row{ min-width:560px; }
+  .member-list-head, .member-row{ padding-left:10px; padding-right:10px; }
+
+  /* Band / rehearsals */
+  .band-name-bar{ flex-wrap:wrap; gap:8px; padding:10px 12px; }
+  .rehearsal-settings{ flex-wrap:wrap; padding:12px; }
+  .rehearsal-settings .field{ flex:1 1 140px; }
+  .rehearsal-song-picker{ max-height:260px; }
+
+  /* Technical */
+  .tech-subtabs{ flex-wrap:wrap; gap:6px; }
+  .stage-visualizer-wrap{ padding:10px; overflow-x:auto; }
+  .stage-visualizer{ height:320px; }
+  .stage-plot-display.wide{ max-width:100%; }
+  .section-title{ font-size:22px; margin:24px 0 14px; }
+
+  /* Popups */
+  .overlay{ padding:16px 10px; }
+  .modal{ padding:18px 16px; }
+  .filters-dropdown{ width:min(280px, calc(100vw - 24px)); }
+}

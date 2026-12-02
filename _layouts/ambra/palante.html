@@ -1622,6 +1622,10 @@ function renderSongRow(song, containerSetName, draggableOn){
     }
     return `<input class="inline-edit info-edit cell duration-cell" data-id="${song.id}" data-field="duration" value="${escapeAttr(song.duration || '')}" placeholder="—">`;
   });
+  // Each field gets a wrapper carrying its column name. On desktop the
+  // wrapper is display:contents (the grid is untouched); on a phone it
+  // shows the name above the value, since the header row is hidden there.
+  activeCols.forEach((c, i) => { cellsArr[i] = `<div class="cell-wrap" data-label="${escapeAttr(c.label)}">${cellsArr[i]}</div>`; });
   const { gridCols, addIndex } = computeGridLayout(activeCols);
   if(addIndex > -1) cellsArr.splice(addIndex - 1, 0, '<div class="cell"></div>');
   const cellsHtml = cellsArr.join('');

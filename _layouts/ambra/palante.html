@@ -492,8 +492,8 @@
     <h2>Live Mode</h2>
     <p class="hint" style="margin-bottom:20px">How do you want to follow the show?</p>
     <div class="live-choice-row">
-      <button class="live-choice-btn" type="button" data-live-by="set"><b>By Set</b><small>One slide per set</small></button>
-      <button class="live-choice-btn" type="button" data-live-by="song"><b>By Song</b><small>One slide per song, timed by its duration</small></button>
+      <button class="live-choice-btn" type="button" data-live-by="set"><svg class="live-choice-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/></svg><b>By Set</b><small>One slide per set</small></button>
+      <button class="live-choice-btn" type="button" data-live-by="song"><svg class="live-choice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><b>By Song</b><small>One slide per song, timed by its duration</small></button>
     </div>
     <div class="modal-actions" style="justify-content:center;margin-top:16px">
       <button class="btn" id="btnLiveChoiceCancel" type="button" style="background:var(--surface);color:var(--text);border:1px solid var(--line)">Cancel</button>
@@ -4509,17 +4509,64 @@ function liveModeItems(){
   return items;
 }
 
-// Hide/Show: greys out a slide. Saved per project + mode in this browser so a
-// reload mid-show keeps it.
-function liveHiddenStoreKey(){ return `ambra-live-hidden:${currentProjectId || 'none'}:${liveModeBy}`; }
-function liveHiddenSet(){
-  try { return new Set(JSON.parse(localStorage.getItem(liveHiddenStoreKey()) || '[]')); } catch(e){ return new Set(); }
+// Remove/Show: greys out a slide and (in By Song) gives its time to the
+// songs after it. Shared by everyone in the project through the
+// live_removed table: when the stage manager removes a slide, every phone
+// and tablet with Live Mode open sees it grey within a moment (Realtime,
+// with a 10 s refresh as a safety net).
+let liveRemoved = new Set();
+let liveRemovedChannel = null;
+let liveRemovedPoll = null;
+function liveHiddenSet(){ return liveRemoved; }
+
+async function loadLiveRemoved(){
+  if(!currentProjectId) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/live_removed?select=item_key&project_id=eq.${currentProjectId}&mode=eq.${liveModeBy}`, { headers: authedHeaders() });
+    if(!res.ok) return;
+    const rows = await res.json();
+    const next = new Set(rows.map(r => r.item_key));
+    const changed = next.size !== liveRemoved.size || [...next].some(k => !liveRemoved.has(k));
+    liveRemoved = next;
+    if(changed && document.getElementById('liveModeOverlay').style.display !== 'none' && !liveModeAnimating){
+      renderLiveModeTrack();
+    }
+  } catch(e){ /* offline for a moment -- the next refresh catches up */ }
 }
-function toggleLiveHidden(key){
-  const hidden = liveHiddenSet();
-  if(hidden.has(key)) hidden.delete(key); else hidden.add(key);
-  try { localStorage.setItem(liveHiddenStoreKey(), JSON.stringify([...hidden])); } catch(e){}
-  return hidden.has(key);
+
+async function toggleLiveHidden(key){
+  const removing = !liveRemoved.has(key);
+  if(removing) liveRemoved.add(key); else liveRemoved.delete(key); // show it right away
+  let res;
+  try {
+    if(removing){
+      res = await fetch(`${SUPABASE_URL}/rest/v1/live_removed`, { method:'POST', headers: { ...authedHeaders(), 'Prefer':'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify({ project_id: currentProjectId, mode: liveModeBy, item_key: key }) });
+    } else {
+      res = await fetch(`${SUPABASE_URL}/rest/v1/live_removed?project_id=eq.${currentProjectId}&mode=eq.${liveModeBy}&item_key=eq.${encodeURIComponent(key)}`, { method:'DELETE', headers: authedHeaders() });
+    }
+  } catch(e){ res = null; }
+  if(!res || !res.ok){
+    alert('Could not share that change with the other devices. Check the connection and try again.');
+  }
+  await loadLiveRemoved();
+  return liveRemoved.has(key);
+}
+
+function startLiveRemovedSync(){
+  stopLiveRemovedSync();
+  liveRemoved = new Set();
+  loadLiveRemoved();
+  // DELETE events can't be filtered by project, so any change triggers a
+  // re-read of this project's list (RLS keeps it to this project).
+  liveRemovedChannel = supabaseClient
+    .channel('live-removed-' + currentProjectId)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'live_removed' }, () => loadLiveRemoved())
+    .subscribe();
+  liveRemovedPoll = setInterval(loadLiveRemoved, 10000);
+}
+function stopLiveRemovedSync(){
+  if(liveRemovedChannel){ supabaseClient.removeChannel(liveRemovedChannel); liveRemovedChannel = null; }
+  clearInterval(liveRemovedPoll); liveRemovedPoll = null;
 }
 
 const LIVE_MODE_ROLE_LABELS = { prev:'Just happened', now:'Now', next:'Next' };
@@ -4551,7 +4598,7 @@ function createLiveModeSlide(item, role, widthPx){
     hideBtn.type = 'button';
     hideBtn.className = 'live-hide-btn';
     hideBtn.dataset.key = item.key;
-    hideBtn.textContent = hidden ? 'Show' : '✕ Remove';
+    hideBtn.innerHTML = hidden ? 'Show' : '<span class="live-hide-x">✕</span> Remove';
     panel.appendChild(hideBtn);
   }
 
@@ -4732,6 +4779,7 @@ function openLiveMode(by){
   liveModeIndex = items.length ? liveModeBestStartIndex(items) : 0;
   document.getElementById('btnExitLiveMode').textContent = `✕ Exit Live Mode · By ${liveModeBy === 'song' ? 'Song' : 'Set'}`;
   document.getElementById('liveModeOverlay').style.display = 'flex';
+  startLiveRemovedSync();
   renderLiveModeTrack(); // after display:flex, so viewport.clientWidth is real
   updateLiveClock();
   clearInterval(liveModeClockTimer);
@@ -4739,6 +4787,7 @@ function openLiveMode(by){
 }
 function closeLiveMode(){
   document.getElementById('liveModeOverlay').style.display = 'none';
+  stopLiveRemovedSync();
   clearInterval(liveModeClockTimer);
   liveModeClockTimer = null;
 }
@@ -4766,10 +4815,11 @@ document.getElementById('liveModeStripViewport').addEventListener('click', (e) =
   const hideBtn = e.target.closest('.live-hide-btn');
   if(hideBtn){
     e.stopPropagation();
-    toggleLiveHidden(hideBtn.dataset.key);
-    // Full re-render: in By Song a hidden song's minutes are removed from the
+    const p = toggleLiveHidden(hideBtn.dataset.key);
+    // Full re-render: in By Song a removed song's minutes leave the
     // timeline, so every following start time (and the drift) moves.
     if(!liveModeAnimating) renderLiveModeTrack();
+    p.then(() => { if(!liveModeAnimating) renderLiveModeTrack(); });
     return;
   }
   const slide = e.target.closest('.live-mode-slide');
